@@ -40,6 +40,29 @@ body {
 .app-header p {
     font-size: 1.1rem;
     color: #666;
+    margin-bottom: 15px;
+}
+
+.toggle-theme-btn {
+    background: #fff;
+    color: #667eea;
+    border: 2px solid #667eea;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    margin-top: 10px;
+}
+
+.toggle-theme-btn:hover {
+    background: #f0f2ff;
+    transform: translateY(-1px);
+}
+
+.toggle-theme-btn.active {
+    background: #667eea;
+    color: #fff;
 }
 
 .app-main {
@@ -106,4 +129,3 @@ body {
         padding: 20px;
     }
 }
-

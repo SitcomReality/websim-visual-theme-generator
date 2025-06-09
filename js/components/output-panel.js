@@ -307,14 +307,22 @@ export class OutputPanel {
     }
 
     loadGoogleFont(url) {
+        if (!url) return;
+
+        // Make it robust enough for @import or direct URLs
+        let href = url;
+        if (url.startsWith('@import')) {
+            const match = url.match(/url\("(.+?)"\)/);
+            if (match) href = match[1];
+        }
+
         // Check if font is already loaded
-        const existingLink = document.querySelector(`link[href="${url}"]`);
+        const existingLink = document.querySelector(`link[href="${href}"]`);
         if (existingLink) return;
 
         const link = document.createElement('link');
-        link.href = url;
+        link.href = href;
         link.rel = 'stylesheet';
         document.head.appendChild(link);
     }
 }
-

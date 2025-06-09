@@ -2,6 +2,7 @@ import { InputHandler } from './components/input-handler.js';
 import { OutputPanel } from './components/output-panel.js';
 import { HistoryManager } from './components/history-manager.js';
 import { StorageManager } from './utils/storage.js';
+import { ThemeApplicator } from './components/theme-applicator.js';
 
 class ThemeGeneratorApp {
     constructor() {
@@ -17,6 +18,7 @@ class ThemeGeneratorApp {
         this.inputHandler = new InputHandler();
         this.outputPanel = new OutputPanel();
         this.historyManager = new HistoryManager(this.storageManager);
+        this.themeApplicator = new ThemeApplicator();
 
         // Setup event listeners
         this.setupEventListeners();
@@ -54,17 +56,27 @@ class ThemeGeneratorApp {
         document.addEventListener('themeGenerated', (event) => {
             this.outputPanel.displayTheme(event.detail);
             this.historyManager.addToHistory(event.detail);
+            this.themeApplicator.setCurrentTheme(event.detail);
         });
 
         // Listen for history selection events
         document.addEventListener('historyItemSelected', (event) => {
             this.outputPanel.displayTheme(event.detail);
+            this.themeApplicator.setCurrentTheme(event.detail);
         });
 
         // Listen for regeneration requests
         document.addEventListener('regenerateTheme', (event) => {
             this.inputHandler.regenerateTheme(event.detail);
         });
+
+        // Listen for theme toggle button
+        const toggleBtn = document.getElementById('toggle-theme-btn');
+        if (toggleBtn) {
+            toggleBtn.addEventListener('click', () => {
+                this.themeApplicator.toggleTheme();
+            });
+        }
     }
 
     render() {
@@ -89,4 +101,3 @@ class ThemeGeneratorApp {
 document.addEventListener('DOMContentLoaded', () => {
     new ThemeGeneratorApp();
 });
-
