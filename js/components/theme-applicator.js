@@ -136,6 +136,17 @@ export class ThemeApplicator {
         return roles;
     }
 
+    getSecondaryTextColor(textColor, surfaceColor) {
+        if (!textColor || !surfaceColor) return '#666666'; // fallback
+        
+        try {
+            return this.colorUtils.desaturate(this.colorUtils.lighten(textColor, -0.2), 0.2);
+        } catch (error) {
+            console.warn('Error generating secondary text color:', error);
+            return '#666666'; // fallback
+        }
+    }
+
     generateThemeCss(theme) {
         const colorRoles = this.mapColorsToRoles(theme.colors);
         const fontRoles = this.mapFontsToRoles(theme.typography);
@@ -168,7 +179,9 @@ body {
     background: linear-gradient(135deg, var(--theme-color-primary), var(--theme-color-secondary));
     -webkit-background-clip: text; -webkit-text-fill-color: transparent;
 }
-.app-header p, .input-group label, .color-instructions, p { color: ${this.colorUtils.desaturate(this.colorUtils.lighten(colorRoles.textOnBackground, -0.2), 0.2)}; }
+.app-header p, .input-group label, .color-instructions, p { 
+    color: ${this.getSecondaryTextColor(colorRoles.textOnBackground, colorRoles.surface)}; 
+}
 .app-header, .input-panel, .output-section, .history-panel, .history-item, .color-item, .font-item {
   background: var(--theme-color-surface);
   border: 1px solid var(--theme-color-border);

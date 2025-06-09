@@ -158,7 +158,11 @@ export class ColorUtils {
 
     // Generate a lighter version of a color
     lighten(color, amount = 0.1) {
+        if (!color) return '#FFFFFF'; // fallback for null/undefined
+        
         const rgb = color.r !== undefined ? color : this.hexToRgb(color.hex || color);
+        if (!rgb) return '#FFFFFF'; // fallback if hexToRgb fails
+        
         const hsl = this.rgbToHsl(rgb.r, rgb.g, rgb.b);
         
         hsl.l = Math.min(100, hsl.l + (amount * 100));
@@ -169,7 +173,11 @@ export class ColorUtils {
 
     // Generate a darker version of a color
     darken(color, amount = 0.1) {
+        if (!color) return '#000000'; // fallback for null/undefined
+        
         const rgb = color.r !== undefined ? color : this.hexToRgb(color.hex || color);
+        if (!rgb) return '#000000'; // fallback if hexToRgb fails
+        
         const hsl = this.rgbToHsl(rgb.r, rgb.g, rgb.b);
         
         hsl.l = Math.max(0, hsl.l - (amount * 100));
@@ -180,7 +188,11 @@ export class ColorUtils {
 
     // Generate a more saturated version of a color
     saturate(color, amount = 0.1) {
+        if (!color) return '#FF0000'; // fallback for null/undefined
+        
         const rgb = color.r !== undefined ? color : this.hexToRgb(color.hex || color);
+        if (!rgb) return '#FF0000'; // fallback if hexToRgb fails
+        
         const hsl = this.rgbToHsl(rgb.r, rgb.g, rgb.b);
         
         hsl.s = Math.min(100, hsl.s + (amount * 100));
@@ -191,7 +203,11 @@ export class ColorUtils {
 
     // Generate a less saturated version of a color
     desaturate(color, amount = 0.1) {
+        if (!color) return '#000000'; // fallback for null/undefined
+        
         const rgb = color.r !== undefined ? color : this.hexToRgb(color.hex || color);
+        if (!rgb) return '#000000'; // fallback if hexToRgb fails
+        
         const hsl = this.rgbToHsl(rgb.r, rgb.g, rgb.b);
         
         hsl.s = Math.max(0, hsl.s - (amount * 100));
@@ -239,4 +255,3 @@ export class ColorUtils {
         return palette;
     }
 }
-
