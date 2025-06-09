@@ -7,6 +7,8 @@ export class InputHandler {
         this.themeGenerator = new ThemeGenerator();
         this.currentImage = null;
         this.detectedColors = [];
+        this.manualColors = [];
+        this.prioritizedColors = [];
     }
 
     render() {
@@ -34,7 +36,21 @@ export class InputHandler {
                         <input type="file" id="file-input" class="file-input" accept="image/*">
                     </div>
                     <div id="image-preview" class="image-preview" style="display: none;"></div>
-                    <div id="color-preview" class="color-preview" style="display: none;"></div>
+                </div>
+
+                <div class="input-group">
+                    <label for="manual-color-hex">Add custom colors (optional):</label>
+                    <div class="manual-color-input-area">
+                        <input type="color" id="manual-color-picker" value="#ffffff" aria-label="Color Picker">
+                        <input type="text" id="manual-color-hex" placeholder="#RRGGBB" maxlength="7">
+                        <button type="button" id="add-color-btn" class="add-color-btn">Add</button>
+                    </div>
+                </div>
+
+                <div class="input-group" id="color-management-area" style="display: none;">
+                    <label>Your Colors:</label>
+                    <p class="color-instructions">Click a color to prioritize it. Manually added colors can be removed.</p>
+                    <div id="combined-colors" class="combined-colors"></div>
                 </div>
 
                 <button type="button" class="generate-button" id="generate-button">
@@ -81,6 +97,44 @@ export class InputHandler {
             this.handleFileSelect(e.dataTransfer.files[0]);
         });
 
+        // Manual color input events
+        const manualColorPicker = document.getElementById('manual-color-picker');
+        const manualColorHex = document.getElementById('manual-color-hex');
+        const addColorBtn = document.getElementById('add-color-btn');
+
+        manualColorPicker.addEventListener('input', (e) => {
+            manualColorHex.value = e.target.value.toUpperCase();
+        });
+        manualColorHex.addEventListener('input', (e) => {
+            if (/^#[0-9A-F]{6}$/i.test(e.target.value)) {
+                manualColorPicker.value = e.target.value;
+            }
+        });
+
+        addColorBtn.addEventListener('click', () => this.addManualColor());
+        manualColorHex.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                this.addManualColor();
+            }
+        });
+
+        // Color management events
+        const combinedColors = document.getElementById('combined-colors');
+        combinedColors.addEventListener('click', (e) => {
+            const swatch = e.target.closest('.user-color-swatch');
+            if (!swatch) return;
+
+            const hex = swatch.dataset.hex;
+
+            if (e.target.classList.contains('remove-manual-color-btn')) {
+                e.stopPropagation();
+                this.removeManualColor(hex);
+            } else {
+                this.toggleColorPriority(hex);
+            }
+        });
+
         // Generate button
         const generateButton = document.getElementById('generate-button');
         generateButton.addEventListener('click', () => this.generateTheme());
@@ -100,7 +154,7 @@ export class InputHandler {
             this.currentImage = await this.imageProcessor.processImage(file);
             this.detectedColors = await this.imageProcessor.extractColors(file);
             this.displayImagePreview();
-            this.displayColorPreview();
+            this.renderCombinedColors();
         } catch (error) {
             console.error('Error processing image:', error);
             alert('Error processing image. Please try another file.');
@@ -118,26 +172,105 @@ export class InputHandler {
 
         document.getElementById('remove-image').addEventListener('click', () => {
             this.currentImage = null;
+            const detectedHexes = this.detectedColors.map(c => c.hex);
             this.detectedColors = [];
+
+            // Remove priorities for colors that were from the image, unless they are also manual colors.
+            this.prioritizedColors = this.prioritizedColors.filter(hex => {
+                const wasDetected = detectedHexes.includes(hex);
+                const isManual = this.manualColors.includes(hex);
+                return !wasDetected || isManual;
+            });
+
             preview.style.display = 'none';
-            document.getElementById('color-preview').style.display = 'none';
             document.getElementById('file-input').value = '';
+            this.renderCombinedColors();
         });
     }
 
-    displayColorPreview() {
-        const colorPreview = document.getElementById('color-preview');
-        if (this.detectedColors.length > 0) {
-            colorPreview.style.display = 'block';
-            colorPreview.innerHTML = `
-                <label>Detected colors:</label>
-                <div class="detected-colors">
-                    ${this.detectedColors.map(color => 
-                        `<div class="color-swatch" style="background-color: ${color.hex}" title="${color.hex}"></div>`
-                    ).join('')}
+    renderCombinedColors() {
+        const managementArea = document.getElementById('color-management-area');
+        const container = document.getElementById('combined-colors');
+
+        const detected = this.detectedColors.map(c => ({ hex: c.hex.toUpperCase(), manual: false }));
+        const manual = this.manualColors.map(hex => ({ hex: hex.toUpperCase(), manual: true }));
+        
+        const allColorsMap = new Map();
+        [...detected, ...manual].forEach(color => {
+            if (!allColorsMap.has(color.hex)) {
+                allColorsMap.set(color.hex, color);
+            } else if (color.manual) {
+                // Prioritize manual over detected if hex is same
+                allColorsMap.set(color.hex, color);
+            }
+        });
+
+        const allColors = Array.from(allColorsMap.values());
+
+        if (allColors.length === 0) {
+            managementArea.style.display = 'none';
+            container.innerHTML = '';
+            return;
+        }
+
+        managementArea.style.display = 'block';
+        container.innerHTML = allColors.map(({ hex, manual }) => {
+            const isPrioritized = this.prioritizedColors.includes(hex);
+            return `
+                <div 
+                    class="user-color-swatch ${isPrioritized ? 'prioritized' : ''} ${manual ? 'manual' : ''}" 
+                    data-hex="${hex}" 
+                    style="background-color: ${hex};"
+                    title="${hex} - Click to ${isPrioritized ? 'deprioritize' : 'prioritize'}"
+                >
+                    <div class="priority-indicator">★</div>
+                    ${manual ? `<button class="remove-manual-color-btn" data-hex="${hex}" title="Remove color">&times;</button>` : ''}
                 </div>
             `;
+        }).join('');
+    }
+
+    addManualColor() {
+        const hexInput = document.getElementById('manual-color-hex');
+        let hex = hexInput.value.trim().toUpperCase();
+
+        if (hex.length === 0) return;
+
+        if (!hex.startsWith('#')) {
+            hex = '#' + hex;
         }
+
+        if (!/^#[0-9A-F]{6}$/i.test(hex)) {
+            alert('Please enter a valid 6-digit hex color code (e.g., #1A2B3C).');
+            return;
+        }
+
+        const allCurrentHexes = [...this.detectedColors.map(c => c.hex.toUpperCase()), ...this.manualColors];
+        if (allCurrentHexes.includes(hex)) {
+            alert('This color is already in your list.');
+            return;
+        }
+
+        this.manualColors.push(hex);
+        this.renderCombinedColors();
+        hexInput.value = '';
+        document.getElementById('manual-color-picker').value = '#ffffff';
+    }
+
+    removeManualColor(hex) {
+        this.manualColors = this.manualColors.filter(c => c !== hex);
+        this.prioritizedColors = this.prioritizedColors.filter(c => c !== hex);
+        this.renderCombinedColors();
+    }
+
+    toggleColorPriority(hex) {
+        const index = this.prioritizedColors.indexOf(hex);
+        if (index > -1) {
+            this.prioritizedColors.splice(index, 1);
+        } else {
+            this.prioritizedColors.push(hex);
+        }
+        this.renderCombinedColors();
     }
 
     async generateTheme() {
@@ -156,7 +289,11 @@ export class InputHandler {
             const theme = await this.themeGenerator.generateTheme({
                 text: textInput,
                 image: this.currentImage,
-                colors: this.detectedColors
+                colors: {
+                    detected: this.detectedColors,
+                    manual: this.manualColors,
+                    prioritized: this.prioritizedColors
+                }
             });
 
             // Dispatch event with generated theme
@@ -189,7 +326,11 @@ export class InputHandler {
                 text: textInput,
                 additionalText: additionalInput,
                 image: this.currentImage,
-                colors: this.detectedColors,
+                colors: {
+                    detected: this.detectedColors,
+                    manual: this.manualColors,
+                    prioritized: this.prioritizedColors
+                },
                 existingTheme: existingTheme
             });
 
@@ -210,4 +351,3 @@ export class InputHandler {
         }
     }
 }
-

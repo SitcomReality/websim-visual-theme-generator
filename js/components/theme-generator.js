@@ -172,13 +172,33 @@ Your response must be valid JSON following this exact schema:
         
         if (image) {
             prompt += `IMAGE PROVIDED: Yes, the user uploaded an image for inspiration.\n`;
-            prompt += `Image metadata: ${image.width}x${image.height}, ${image.fileName}\n\n`;
+            if (image.width && image.fileName) {
+                prompt += `Image metadata: ${image.width}x${image.height}, ${image.fileName}\n\n`;
+            }
         }
         
-        if (colors && colors.length > 0) {
+        const { detected, manual, prioritized } = colors;
+
+        if (detected && detected.length > 0) {
             prompt += `EXTRACTED COLORS FROM IMAGE:\n`;
-            colors.forEach((color, index) => {
+            detected.forEach((color, index) => {
                 prompt += `${index + 1}. ${color.hex} (${color.percentage.toFixed(1)}% of image)\n`;
+            });
+            prompt += '\n';
+        }
+
+        if (manual && manual.length > 0) {
+            prompt += `USER-DEFINED COLORS:\n`;
+            manual.forEach((color, index) => {
+                prompt += `${index + 1}. ${color}\n`;
+            });
+            prompt += '\n';
+        }
+
+        if (prioritized && prioritized.length > 0) {
+            prompt += `PRIORITIZED COLORS:\nThe user has specifically prioritized the following colors. Please give them significant weight and prominence in the final theme.\n`;
+            prioritized.forEach((color) => {
+                prompt += `- ${color}\n`;
             });
             prompt += '\n';
         }
@@ -198,4 +218,3 @@ Make the theme practical for web/digital design use. Ensure color accessibility 
         return 'theme_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
     }
 }
-
