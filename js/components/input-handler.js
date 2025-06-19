@@ -9,6 +9,8 @@ export class InputHandler {
         this.detectedColors = [];
         this.manualColors = [];
         this.prioritizedColors = [];
+        this.isEyedropperActive = false;
+        this.boundHandleEscape = this.handleEscape.bind(this);
     }
 
     render() {
@@ -97,6 +99,14 @@ export class InputHandler {
             this.handleFileSelect(e.dataTransfer.files[0]);
         });
 
+        // Eyedropper click event
+        const imagePreview = document.getElementById('image-preview');
+        imagePreview.addEventListener('click', (e) => {
+            if (e.target.classList.contains('preview-image')) {
+                this.handleImageClick(e);
+            }
+        });
+
         // Manual color input events
         const manualColorPicker = document.getElementById('manual-color-picker');
         const manualColorHex = document.getElementById('manual-color-hex');
@@ -166,11 +176,22 @@ export class InputHandler {
         preview.style.display = 'block';
         preview.innerHTML = `
             <img src="${this.currentImage.dataUrl}" alt="Preview" class="preview-image">
-            <br>
-            <button type="button" class="remove-image" id="remove-image">Remove Image</button>
+            <div class="image-preview-actions">
+                <button type="button" class="image-action-btn" id="eyedropper-btn" title="Pick color from image">
+                    <span class="icon">💧</span> Eyedropper
+                </button>
+                <button type="button" class="image-action-btn remove-image" id="remove-image" title="Remove image">
+                    <span class="icon">🗑️</span> Remove
+                </button>
+            </div>
         `;
 
+        document.getElementById('eyedropper-btn').addEventListener('click', () => this.toggleEyedropper());
+
         document.getElementById('remove-image').addEventListener('click', () => {
+            if (this.isEyedropperActive) {
+                this.toggleEyedropper();
+            }
             this.currentImage = null;
             const detectedHexes = this.detectedColors.map(c => c.hex);
             this.detectedColors = [];
@@ -257,6 +278,17 @@ export class InputHandler {
         document.getElementById('manual-color-picker').value = '#ffffff';
     }
 
+    addPickedColor(hex) {
+        const allCurrentHexes = [...this.detectedColors.map(c => c.hex.toUpperCase()), ...this.manualColors];
+        if (allCurrentHexes.includes(hex)) {
+            // Silently ignore if color is already present
+            return;
+        }
+
+        this.manualColors.push(hex);
+        this.renderCombinedColors();
+    }
+
     removeManualColor(hex) {
         this.manualColors = this.manualColors.filter(c => c !== hex);
         this.prioritizedColors = this.prioritizedColors.filter(c => c !== hex);
@@ -271,6 +303,54 @@ export class InputHandler {
             this.prioritizedColors.push(hex);
         }
         this.renderCombinedColors();
+    }
+
+    toggleEyedropper() {
+        this.isEyedropperActive = !this.isEyedropperActive;
+        const previewImage = document.querySelector('#image-preview .preview-image');
+        const eyedropperBtn = document.getElementById('eyedropper-btn');
+
+        if (this.isEyedropperActive) {
+            previewImage.style.cursor = 'crosshair';
+            eyedropperBtn.classList.add('active');
+            document.addEventListener('keydown', this.boundHandleEscape);
+        } else {
+            previewImage.style.cursor = 'default';
+            eyedropperBtn.classList.remove('active');
+            document.removeEventListener('keydown', this.boundHandleEscape);
+        }
+    }
+
+    handleImageClick(e) {
+        if (!this.isEyedropperActive) return;
+    
+        const img = e.target;
+        const canvas = this.currentImage.canvas;
+        
+        // Calculate click coordinates relative to the image element
+        const rect = img.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+    
+        // Scale coordinates to match the canvas size
+        const canvasX = Math.floor(x * (canvas.width / img.width));
+        const canvasY = Math.floor(y * (canvas.height / img.height));
+        
+        const ctx = canvas.getContext('2d');
+        const pixel = ctx.getImageData(canvasX, canvasY, 1, 1).data;
+        const r = pixel[0];
+        const g = pixel[1];
+        const b = pixel[2];
+    
+        const hex = "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase();
+        
+        this.addPickedColor(hex);
+    }
+    
+    handleEscape(e) {
+        if (e.key === 'Escape') {
+            this.toggleEyedropper();
+        }
     }
 
     async generateTheme() {
