@@ -23,7 +23,8 @@ export class OutputFormatter {
     formatColorsCss(colors) {
         const cssVars = colors.map(color => {
             const varName = this.sanitizeColorName(color.name);
-            return `  --color-${varName}: ${color.hex};`;
+            const usageComment = color.usage ? ` /* Usage: ${color.usage} */` : '';
+            return `  --color-${varName}: ${color.hex};${usageComment}`;
         }).join('\n');
 
         return `:root {\n${cssVars}\n}`;
@@ -32,7 +33,8 @@ export class OutputFormatter {
     formatColorsScss(colors) {
         return colors.map(color => {
             const varName = this.sanitizeColorName(color.name);
-            return `$color-${varName}: ${color.hex};`;
+            const usageComment = color.usage ? ` // Usage: ${color.usage}` : '';
+            return `$color-${varName}: ${color.hex};${usageComment}`;
         }).join('\n');
     }
 
@@ -51,16 +53,20 @@ export class OutputFormatter {
     }
 
     formatColorsTailwind(colors) {
-        const colorObj = {};
-        colors.forEach(color => {
+        const colorItems = colors.map((color, index) => {
             const key = this.sanitizeColorName(color.name);
-            colorObj[key] = color.hex;
-        });
+            const usageComment = color.usage ? ` // ${color.usage}` : '';
+            const isLast = index === colors.length - 1;
+            const lineEnd = isLast ? '' : ',';
+            return `        '${key}': '${color.hex}'${lineEnd}${usageComment}`;
+        }).join('\n');
 
         return `module.exports = {
   theme: {
     extend: {
-      colors: ${JSON.stringify(colorObj, null, 8)}
+      colors: {
+${colorItems}
+      }
     }
   }
 }`;
@@ -189,4 +195,3 @@ export class OutputFormatter {
         }, 3000);
     }
 }
-
